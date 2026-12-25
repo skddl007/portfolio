@@ -9,9 +9,11 @@ import {
   ExternalLink,
   Github,
   Layers,
+  Loader2,
   Terminal,
 } from 'lucide-react';
 import { FEATURED_PROJECTS } from '../data/portfolioData';
+import { LivePreviewModal, LiveSitePreview } from './LiveSitePreview';
 import { EASE_OUT_EXPO, SectionHeader, SpotlightSurface } from './MotionPrimitives';
 
 const CATEGORIES = ['All', 'SaaS & Systems', 'AI & Agents', 'Full-Stack', 'ML & Systems'];
@@ -20,8 +22,12 @@ export function ProjectsSection() {
   const shouldReduceMotion = useReducedMotion();
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [activeId, setActiveId] = useState(FEATURED_PROJECTS[0].id);
-  const [stageTab, setStageTab] = useState('overview');
+  const [previewReadyId, setPreviewReadyId] = useState(FEATURED_PROJECTS[0].id);
+  const [stageTab, setStageTab] = useState(
+    FEATURED_PROJECTS[0]?.liveUrl ? 'live' : 'overview',
+  );
   const [copied, setCopied] = useState(false);
+  const [expandedProject, setExpandedProject] = useState(null);
 
   const filtered = useMemo(
     () =>
@@ -34,17 +40,50 @@ export function ProjectsSection() {
   useEffect(() => {
     if (!filtered.some((p) => p.id === activeId) && filtered[0]) {
       setActiveId(filtered[0].id);
+      setPreviewReadyId(filtered[0].id);
+      setStageTab(filtered[0].liveUrl ? 'live' : 'overview');
     }
   }, [filtered, activeId]);
 
   const activeProject = filtered.find((p) => p.id === activeId) || filtered[0];
 
+  const stageTabs = useMemo(() => {
+    if (!activeProject) return [];
+    const tabs = [];
+    if (activeProject.liveUrl) {
+      tabs.push({ id: 'live', label: 'Live Preview', isLive: true });
+    }
+    tabs.push({ id: 'overview', label: 'Architecture' });
+    if (activeProject.architecture) {
+      tabs.push({ id: 'code', label: 'Code Pattern' });
+    }
+    return tabs;
+  }, [activeProject]);
+
   useEffect(() => {
     setCopied(false);
-    if (!activeProject?.architecture && stageTab === 'code') {
+    if (!activeProject) return;
+    if (stageTab === 'live' && !activeProject.liveUrl) {
       setStageTab('overview');
+    } else if (stageTab === 'code' && !activeProject.architecture) {
+      setStageTab(activeProject.liveUrl ? 'live' : 'overview');
     }
   }, [activeProject, stageTab]);
+
+  // Debounce iframe loading while hovering across rows so quick pointer sweeps don't spam network requests
+  useEffect(() => {
+    if (!activeId || previewReadyId === activeId) return;
+    const timer = setTimeout(() => {
+      setPreviewReadyId(activeId);
+    }, 320);
+    return () => clearTimeout(timer);
+  }, [activeId, previewReadyId]);
+
+  const handleSelectProject = (project) => {
+    setActiveId(project.id);
+    setPreviewReadyId(project.id);
+    setStageTab(project.liveUrl ? 'live' : 'overview');
+  };
 
   const handleCopy = async (code) => {
     try {
@@ -117,7 +156,7 @@ export function ProjectsSection() {
                 >
                   <button
                     type="button"
-                    onClick={() => setActiveId(project.id)}
+                    onClick={() => handleSelectProject(project)}
                     onMouseEnter={() => setActiveId(project.id)}
                     aria-expanded={isActive}
                     className="group relative flex w-full items-center justify-between gap-4 py-4 pr-3 pl-2 text-left transition-colors"
@@ -198,6 +237,13 @@ export function ProjectsSection() {
                           <p className="text-sm leading-relaxed text-zinc-600 dark:text-zinc-300">
                             {project.description}
                           </p>
+                          {project.liveUrl && (
+                            <LiveSitePreview
+                              project={project}
+                              compact
+                              onExpand={() => setExpandedProject(project)}
+                            />
+                          )}
                           <div className="flex flex-wrap gap-1.5">
                             {project.techStack.map((t) => (
                               <span
@@ -260,16 +306,13 @@ export function ProjectsSection() {
                     )}
                   </div>
 
-                  {activeProject.architecture && (
+                  {stageTabs.length > 1 && (
                     <div
                       role="tablist"
                       aria-label="Inspect project view"
                       className="inline-flex rounded-lg border border-zinc-200 bg-zinc-50 p-0.5 dark:border-zinc-800 dark:bg-[#07080D]"
                     >
-                      {[
-                        { id: 'overview', label: 'Architecture' },
-                        { id: 'code', label: 'Code Pattern' },
-                      ].map((tab) => {
+                      {stageTabs.map((tab) => {
                         const active = stageTab === tab.id;
                         return (
                           <button
@@ -277,8 +320,11 @@ export function ProjectsSection() {
                             type="button"
                             role="tab"
                             aria-selected={active}
-                            onClick={() => setStageTab(tab.id)}
-                            className={`relative rounded-md px-2.5 py-1 font-mono text-[11px] font-medium transition-colors ${
+                            onClick={() => {
+                              setPreviewReadyId(activeProject.id);
+                              setStageTab(tab.id);
+                            }}
+                            className={`relative inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-mono text-[11px] font-medium transition-colors ${
                               active
                                 ? 'text-white'
                                 : 'text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-200'
@@ -289,6 +335,13 @@ export function ProjectsSection() {
                                 layoutId="stage-view-pill"
                                 transition={{ type: 'spring', stiffness: 420, damping: 32 }}
                                 className="absolute inset-0 rounded-md bg-indigo-600 dark:bg-indigo-500"
+                              />
+                            )}
+                            {tab.isLive && (
+                              <span
+                                className={`relative z-10 h-1.5 w-1.5 rounded-full ${
+                                  active ? 'bg-emerald-300' : 'bg-emerald-500'
+                                }`}
                               />
                             )}
                             <span className="relative z-10">{tab.label}</span>
@@ -319,7 +372,21 @@ export function ProjectsSection() {
                       {activeProject.description}
                     </p>
 
-                    {stageTab === 'code' && activeProject.architecture ? (
+                    {stageTab === 'live' && activeProject.liveUrl ? (
+                      previewReadyId === activeProject.id ? (
+                        <LiveSitePreview
+                          project={activeProject}
+                          onExpand={() => setExpandedProject(activeProject)}
+                        />
+                      ) : (
+                        <div className="mt-4 flex h-[340px] flex-col items-center justify-center gap-2 rounded-xl border border-zinc-200 bg-zinc-50 dark:border-zinc-800 dark:bg-[#07080D]">
+                          <Loader2 className="h-5 w-5 animate-spin text-indigo-500" />
+                          <span className="font-mono text-xs text-zinc-500 dark:text-zinc-400">
+                            Preparing live preview...
+                          </span>
+                        </div>
+                      )
+                    ) : stageTab === 'code' && activeProject.architecture ? (
                       <div className="mt-5 overflow-hidden rounded-xl border border-zinc-800 bg-[#07080D]">
                         <div className="flex items-center justify-between border-b border-zinc-800 px-4 py-2.5">
                           <span className="inline-flex items-center gap-2 font-mono text-xs text-zinc-300">
@@ -434,6 +501,7 @@ export function ProjectsSection() {
           )}
         </div>
       </div>
+      <LivePreviewModal project={expandedProject} onClose={() => setExpandedProject(null)} />
     </section>
   );
 }

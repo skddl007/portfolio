@@ -142,7 +142,7 @@ export const FEATURED_PROJECTS = [
       'Razorpay',
       'Capacitor',
     ],
-    liveUrl: 'https://libraryconnekto.me',
+    liveUrl: 'https://library-connekto-frontend-cs84.vercel.app/',
     architecture: {
       flow: [
         'React / Capacitor Mobile Client',
