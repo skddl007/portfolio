@@ -63,12 +63,8 @@ export function ProjectsSection() {
   useEffect(() => {
     setCopied(false);
     if (!activeProject) return;
-    if (stageTab === 'live' && !activeProject.liveUrl) {
-      setStageTab('overview');
-    } else if (stageTab === 'code' && !activeProject.architecture) {
-      setStageTab(activeProject.liveUrl ? 'live' : 'overview');
-    }
-  }, [activeProject, stageTab]);
+    setStageTab(activeProject.liveUrl ? 'live' : 'overview');
+  }, [activeProject?.id, activeProject?.liveUrl]);
 
   // Debounce iframe loading while hovering across rows so quick pointer sweeps don't spam network requests
   useEffect(() => {
