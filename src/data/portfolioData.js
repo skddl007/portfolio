@@ -508,13 +508,6 @@ export const GITHUB_REPOS = [
     category: 'Systems & CN',
     githubUrl: 'https://github.com/skddl007/Building-a-Custom-Distance-Vector-Router',
     updated: 'Apr 2026',
-  }, {
-    name: 'Building-a-Custom-Distance-Vector-Router',
-    description: 'Custom Distance Vector routing protocol implementation in Python for Computer Networks.',
-    language: 'Python',
-    category: 'Systems & CN',
-    githubUrl: 'https://github.com/skddl007/Building-a-Custom-Distance-Vector-Router',
-    updated: 'Apr 2026',
   },
 ];
 
